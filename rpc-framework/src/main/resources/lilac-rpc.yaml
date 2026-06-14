@@ -23,6 +23,28 @@ lilac-rpc:
   max-idle-time: 1
   server-address: 127.0.0.1
 
+#  consensus:
+#    protocol: raft    # raft / paxos，切换共识算法
+#    cluster:
+#      self-id: node1
+#      members:
+#        - id: node1
+#          address: 127.0.0.1
+#          consensus-port: 10201
+#          rpc-port: 10180
+#        - id: node2
+#          address: 127.0.0.1
+#          consensus-port: 10202
+#          rpc-port: 10181
+#        - id: node3
+#          address: 127.0.0.1
+#          consensus-port: 10203
+#          rpc-port: 10182
+#    election-timeout-ms: 3000
+#    heartbeat-interval-ms: 500
+#    log-store: memory   # memory / file
+#    transport: netty    # netty
+
 
 
 

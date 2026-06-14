@@ -1,0 +1,2 @@
+raft=lilac.rpcframework.consensus.raft.RaftConsensusProtocol
+paxos=lilac.rpcframework.consensus.paxos.PaxosConsensusProtocol

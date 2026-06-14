@@ -11,6 +11,7 @@ public class RpcYamlConfig {
     private CompressYamlConfig compress;
     private CodecYamlConfig codec;
     private LoadBalanceYamlConfig loadbalance;
+    private ConsensusYamlConfig consensus;
 
     void initialize() {
 
@@ -63,6 +64,10 @@ public class RpcYamlConfig {
             if (loadbalance != null) {
                 loadbalance.initialize();
             }
+        }
+
+        if (consensus != null) {
+            consensus.initialize();
         }
 
         if (registry == null || compress == null || codec == null || loadbalance == null) {
@@ -133,5 +138,13 @@ public class RpcYamlConfig {
 
     public void setLoadbalance(LoadBalanceYamlConfig loadbalance) {
         this.loadbalance = loadbalance;
+    }
+
+    public ConsensusYamlConfig getConsensus() {
+        return consensus;
+    }
+
+    public void setConsensus(ConsensusYamlConfig consensus) {
+        this.consensus = consensus;
     }
 }

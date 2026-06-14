@@ -1,0 +1,2 @@
+service-registry=lilac.rpcframework.consensus.statemachine.ServiceRegistryStateMachine
+rpc-request-log=lilac.rpcframework.consensus.statemachine.RpcRequestLogStateMachine
