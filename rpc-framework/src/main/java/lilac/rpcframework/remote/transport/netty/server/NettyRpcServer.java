@@ -14,20 +14,15 @@ import lilac.rpcframework.config.hook.ShutdownRegistryHook;
 import lilac.rpcframework.config.yaml.LoadRpcFrameworkYamlConfig;
 import lilac.rpcframework.config.yaml.field.TopYamlConfig;
 import lilac.rpcframework.extension.ExtensionLoader;
-import lilac.rpcframework.kafka.serialize.KafkaSerializer;
 import lilac.rpcframework.provider.ServiceProvider;
-import lilac.rpcframework.remote.dto.RpcRequest;
 import lilac.rpcframework.remote.transport.netty.codec.RpcMessageDecoder;
 import lilac.rpcframework.remote.transport.netty.codec.RpcMessageEncoder;
 import lilac.rpcframework.remote.transport.netty.server.handler.NettyRpcServerHandler;
 import lilac.rpcframework.utils.threadpool.ThreadPoolFactory;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.kafka.clients.producer.KafkaProducer;
-import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
-import java.util.Properties;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -41,13 +36,8 @@ public class NettyRpcServer {
     private static final String registryType = yamlConfig.getLilacRpc().getRegistry().getType();
     private static final String codecType = yamlConfig.getLilacRpc().getCodec().getType();
 
-    private final String kafkaBootstrapServerAddress = "127.0.0.1:9092";
-    private final String kafkaTopic = "rpc-request";
-
     private final ServiceProvider serviceProvider = Objects.requireNonNull(
             ExtensionLoader.getExtensionLoader(ServiceProvider.class)).getExtension(registryType);
-
-
 
     private NioEventLoopGroup bossGroup;
     private NioEventLoopGroup workerGroup;
@@ -66,13 +56,6 @@ public class NettyRpcServer {
      * 启动服务
      */
     public void start() {
-        // 创建 Kafka 生产者
-        Properties props = new Properties();
-        props.put("bootstrap.servers", kafkaBootstrapServerAddress);
-        props.put("key.serializer", StringSerializer.class.getName());
-        props.put("value.serializer", KafkaSerializer.class.getName());
-        KafkaProducer<String, RpcRequest> producer = new KafkaProducer<>(props);
-
         // clear registry
         ShutdownRegistryHook.getInstance().clearAll();
 
@@ -114,7 +97,7 @@ public class NettyRpcServer {
                             pipeline.addLast(new IdleStateHandler(30, 0, 0, TimeUnit.SECONDS));
                             pipeline.addLast(new RpcMessageEncoder());
                             pipeline.addLast(new RpcMessageDecoder());
-                            pipeline.addLast(handlerGroup, new NettyRpcServerHandler(producer, kafkaTopic, clusterAwareStarter, virtualThreadEnabled, virtualThreadExecutor));
+                            pipeline.addLast(handlerGroup, new NettyRpcServerHandler(clusterAwareStarter, virtualThreadEnabled, virtualThreadExecutor));
                         }
                     });
 

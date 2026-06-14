@@ -17,7 +17,6 @@ import lilac.rpcframework.remote.dto.RpcRequest;
 import lilac.rpcframework.remote.dto.RpcResponse;
 import lilac.rpcframework.remote.handler.RpcRequestHandler;
 import lombok.extern.slf4j.Slf4j;
-import org.apache.kafka.clients.producer.KafkaProducer;
 
 import java.util.concurrent.ExecutorService;
 
@@ -36,8 +35,6 @@ public class NettyRpcServerHandler extends ChannelInboundHandlerAdapter {
     private static final String serverAddress = yamlConfig.getLilacRpc().getServerAddress() +
             ":" + yamlConfig.getLilacRpc().getServerPort();
 
-    private final KafkaProducer<String, RpcRequest> producer;
-    private final String kafkaTopic;
     private final ClusterAwareStarter clusterAwareStarter;
 
     /**
@@ -47,20 +44,9 @@ public class NettyRpcServerHandler extends ChannelInboundHandlerAdapter {
     private final boolean virtualThreadEnabled;
     private final ExecutorService virtualThreadExecutor;
 
-    public NettyRpcServerHandler(KafkaProducer<String, RpcRequest> producer, String kafkaTopic) {
-        this(producer, kafkaTopic, null, false, null);
-    }
-
-    public NettyRpcServerHandler(KafkaProducer<String, RpcRequest> producer, String kafkaTopic, ClusterAwareStarter clusterAwareStarter) {
-        this(producer, kafkaTopic, clusterAwareStarter, false, null);
-    }
-
-    public NettyRpcServerHandler(KafkaProducer<String, RpcRequest> producer, String kafkaTopic,
-                                  ClusterAwareStarter clusterAwareStarter,
+    public NettyRpcServerHandler(ClusterAwareStarter clusterAwareStarter,
                                   boolean virtualThreadEnabled, ExecutorService virtualThreadExecutor) {
         this.requestHandler = SingletonFactory.getInstance(RpcRequestHandler.class);
-        this.producer = producer;
-        this.kafkaTopic = kafkaTopic;
         this.clusterAwareStarter = clusterAwareStarter;
         this.virtualThreadEnabled = virtualThreadEnabled;
         this.virtualThreadExecutor = virtualThreadExecutor;
