@@ -207,31 +207,49 @@ lilac-rpc:
 </details>
 
 <details>
-<summary>待完成</summary>
+<summary>⭐ 第一梯队 — 面试高频 + 架构能力</summary>
 
-3. 熔断
-4. 降级
+34. 熔断降级：客户端 Circuit Breaker 模式（Closed/Open/Half-Open 三态），持续失败后快速拒绝，半开探测恢复，支持降级回退
+35. 限流：服务端注解级限流 `@RateLimit(100)`，令牌桶/滑动窗口算法，SPI 可扩展限流策略
+36. 重试机制：请求失败后指数退避重试，配合熔断使用避免雪崩，支持配置最大重试次数和退避策略
+37. 超时机制修复：当前超时只移除未处理请求，CompletableFuture 未 complete，调用方永远阻塞在 join()，需加 ScheduledTimeout
+38. 异步调用：支持 `CompletableFuture<R>` 异步返回，不浪费 Netty 异步优势
+</details>
+
+<details>
+<summary>🔷 第二梯队 — 体现深度 + 区分度</summary>
+
+39. 链路追踪：RpcRequest 传播 traceId/spanId，集成 OpenTelemetry，支持跨服务调用链还原
+40. Metrics 监控：引入 Micrometer 采集 QPS/成功率/P99 延迟等指标，暴露 Prometheus 端点
+41. 本地服务缓存：客户端缓存注册中心数据 + Watch 增量更新，减少注册中心压力
+42. 统一异常体系：定义 RpcException/RpcTimeoutException/RpcServiceNotFoundException 等，代理层还原服务端异常栈
+43. Channel 自动重连：断线后自动重建连接 + 请求重试队列，心跳失败时不直接关闭
+</details>
+
+<details>
+<summary>🔹 第三梯队 — 工程成熟度</summary>
+
+3. 熔断（合并至34）
+4. 降级（合并至34）
 6. kafka
 9. 用netty的零拷贝，如transferTo等方法
 15. 使用户的extensions配置能够追加框架原有的
 16. caffeine做缓存
-17. 超时机制修复：当前超时只移除未处理请求，CompletableFuture未complete，调用方会永远阻塞在join()
-18. 统一异常体系：定义RpcException/RpcTimeoutException/RpcServiceNotFoundException等，代理层还原服务端异常
 19. Protobuf序列化与业务强耦合：convertObjectToProto硬编码HelloDto转换，需引入ConverterRegistry或改用Protostuff
-20. Channel断线重连：Channel断开后无自动重连机制，心跳失败时直接CLOSE_ON_FAILURE
-21. 重试机制：请求失败无重试，支持固定次数/指数退避重试
-22. 本地服务缓存：每次RPC调用都查注册中心，需本地缓存+监听增量更新
-23. 熔断降级：客户端无保护，持续向故障服务端发请求，需Circuit Breaker模式
-24. 限流：服务端无限流保护，支持注解级别限流配置
-25. 认证鉴权：无任何身份验证，需Token/AK-SK认证+TLS加密
-26. 异步调用：当前future.join()阻塞等待，浪费Netty异步优势，支持CompletableFuture异步返回
+22. 本地服务缓存（合并至41）
+23. 熔断降级（合并至34）
+24. 限流（合并至35）
+25. 认证鉴权：Token/AK-SK 认证 + TLS 加密传输
 27. Method缓存：RpcRequestHandler每次请求都getMethod反射查找，需缓存Method对象
-28. Metrics监控：引入Micrometer采集调用量/成功率/P99延迟等指标
-29. 链路追踪：集成OpenTelemetry，在RpcRequest中传播traceId/spanId
 30. ServiceProvider合并：NacosServiceProvider与ZkServiceProvider逻辑重复，抽取AbstractServiceProvider基类
 31. 配置中心统一：LoadRpcFrameworkYamlConfig.loadFromYaml()到处重复调用，统一为RpcConfiguration单例
 32. called-api解耦：called-api不应依赖rpc-framework，将注解提取到rpc-annotations子模块
 33. 依赖版本：Guava重复声明、Netty/Hessian/Kafka版本过旧有安全风险
+44. 动态配置中心：运行时热更新 YAML 配置（超时、限流阈值等），无需重启
+45. 泛化调用：无需接口jar包，通过 GenericService 传入方法名+参数类型+参数值即可调用
+46. 服务分组 & 版本：`@RpcService(group="v2", version="1.1")` 灰度路由
+47. Mock 机制：`@RpcReference(mock=true)` 自动返回模拟数据，方便联调
+48. 优雅上下线：服务端注册→预热→接流量；下线→摘流量→等待在途请求完成→停止
 </details>
 
 ---
