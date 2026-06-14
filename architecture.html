@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lilac RPC 架构图</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0f172a;
+    color: #e2e8f0;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    padding: 40px 20px 20px;
+  }
+  .header h1 {
+    font-size: 2.4em;
+    font-weight: 800;
+    background: linear-gradient(135deg, #818cf8, #c084fc, #f472b6);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    letter-spacing: -0.5px;
+  }
+  .header p {
+    color: #94a3b8;
+    margin-top: 8px;
+    font-size: 1.05em;
+  }
+
+  /* ── Legend ── */
+  .legend {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    margin: 16px 0 8px;
+    flex-wrap: wrap;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.85em;
+    color: #94a3b8;
+  }
+  .legend-dot {
+    width: 12px; height: 12px;
+    border-radius: 3px;
+  }
+
+  /* ── Main Layout ── */
+  .architecture {
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 20px;
+  }
+
+  /* ── Module Card ── */
+  .module {
+    border-radius: 16px;
+    padding: 20px;
+    margin-bottom: 20px;
+    position: relative;
+    border: 1px solid rgba(255,255,255,0.06);
+    backdrop-filter: blur(10px);
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .module:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.3);
+  }
+  .module-title {
+    font-size: 1.15em;
+    font-weight: 700;
+    margin-bottom: 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .module-title .icon {
+    width: 28px; height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+  }
+
+  /* ── Color Themes ── */
+  .module-client { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.2); }
+  .module-client .icon { background: rgba(59,130,246,0.2); color: #60a5fa; }
+  .module-client .module-title { color: #93bbfd; }
+
+  .module-server { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.2); }
+  .module-server .icon { background: rgba(16,185,129,0.2); color: #34d399; }
+  .module-server .module-title { color: #6ee7b7; }
+
+  .module-framework { background: rgba(139,92,246,0.08); border-color: rgba(139,92,246,0.2); }
+  .module-framework .icon { background: rgba(139,92,246,0.2); color: #a78bfa; }
+  .module-framework .module-title { color: #c4b5fd; }
+
+  .module-api { background: rgba(251,191,36,0.08); border-color: rgba(251,191,36,0.2); }
+  .module-api .icon { background: rgba(251,191,36,0.2); color: #fbbf24; }
+  .module-api .module-title { color: #fde68a; }
+
+  .module-consensus { background: rgba(244,114,182,0.08); border-color: rgba(244,114,182,0.2); }
+  .module-consensus .icon { background: rgba(244,114,182,0.2); color: #f472b6; }
+  .module-consensus .module-title { color: #f9a8d4; }
+
+  /* ── Sub-sections ── */
+  .sub-section {
+    background: rgba(0,0,0,0.2);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255,255,255,0.04);
+  }
+  .sub-title {
+    font-size: 0.85em;
+    font-weight: 600;
+    color: #94a3b8;
+    margin-bottom: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Component Grid ── */
+  .comp-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .comp {
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 0.82em;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.15s;
+    cursor: default;
+    border: 1px solid transparent;
+  }
+  .comp:hover {
+    transform: scale(1.05);
+  }
+  .comp .dot {
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .comp-blue { background: rgba(59,130,246,0.12); color: #93c5fd; border-color: rgba(59,130,246,0.2); }
+  .comp-blue .dot { background: #3b82f6; }
+
+  .comp-green { background: rgba(16,185,129,0.12); color: #6ee7b7; border-color: rgba(16,185,129,0.2); }
+  .comp-green .dot { background: #10b981; }
+
+  .comp-purple { background: rgba(139,92,246,0.12); color: #c4b5fd; border-color: rgba(139,92,246,0.2); }
+  .comp-purple .dot { background: #8b5cf6; }
+
+  .comp-amber { background: rgba(251,191,36,0.12); color: #fde68a; border-color: rgba(251,191,36,0.2); }
+  .comp-amber .dot { background: #fbbf24; }
+
+  .comp-pink { background: rgba(244,114,182,0.12); color: #f9a8d4; border-color: rgba(244,114,182,0.2); }
+  .comp-pink .dot { background: #f472b6; }
+
+  .comp-cyan { background: rgba(6,182,212,0.12); color: #67e8f9; border-color: rgba(6,182,212,0.2); }
+  .comp-cyan .dot { background: #06b6d4; }
+
+  .comp-red { background: rgba(239,68,68,0.12); color: #fca5a5; border-color: rgba(239,68,68,0.2); }
+  .comp-red .dot { background: #ef4444; }
+
+  .comp-spi {
+    border-color: rgba(251,191,36,0.4) !important;
+    position: relative;
+  }
+  .comp-spi::after {
+    content: 'SPI';
+    font-size: 0.6em;
+    background: rgba(251,191,36,0.25);
+    color: #fbbf24;
+    padding: 1px 4px;
+    border-radius: 3px;
+    margin-left: 2px;
+    font-weight: 700;
+  }
+
+  /* ── Flow Section ── */
+  .flow-section {
+    margin-top: 30px;
+  }
+  .flow-title {
+    text-align: center;
+    font-size: 1.3em;
+    font-weight: 700;
+    margin-bottom: 24px;
+    background: linear-gradient(135deg, #60a5fa, #a78bfa);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  /* ── Call Flow ── */
+  .flow-container {
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+
+  .flow-phase {
+    margin-bottom: 20px;
+  }
+  .flow-phase-label {
+    font-size: 0.78em;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 10px;
+    padding-left: 4px;
+  }
+  .phase-client { color: #60a5fa; }
+  .phase-network { color: #818cf8; }
+  .phase-server { color: #34d399; }
+  .phase-return { color: #f472b6; }
+
+  .flow-row {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .flow-row::-webkit-scrollbar { height: 4px; }
+  .flow-row::-webkit-scrollbar-thumb { background: rgba(139,92,246,0.3); border-radius: 2px; }
+
+  .flow-step {
+    background: rgba(139,92,246,0.08);
+    border: 1px solid rgba(139,92,246,0.18);
+    border-radius: 10px;
+    padding: 10px 14px;
+    text-align: center;
+    min-width: 120px;
+    flex-shrink: 0;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .flow-step:hover {
+    background: rgba(139,92,246,0.16);
+    transform: translateY(-2px);
+  }
+  .flow-step.step-client { border-color: rgba(59,130,246,0.3); background: rgba(59,130,246,0.06); }
+  .flow-step.step-client:hover { background: rgba(59,130,246,0.12); }
+  .flow-step.step-network { border-color: rgba(129,140,248,0.3); background: rgba(129,140,248,0.06); }
+  .flow-step.step-network:hover { background: rgba(129,140,248,0.12); }
+  .flow-step.step-server { border-color: rgba(16,185,129,0.3); background: rgba(16,185,129,0.06); }
+  .flow-step.step-server:hover { background: rgba(16,185,129,0.12); }
+  .flow-step.step-return { border-color: rgba(244,114,182,0.3); background: rgba(244,114,182,0.06); }
+  .flow-step.step-return:hover { background: rgba(244,114,182,0.12); }
+  .flow-step.step-vt { border-color: rgba(6,182,212,0.3); background: rgba(6,182,212,0.06); }
+  .flow-step.step-vt:hover { background: rgba(6,182,212,0.12); }
+
+  .flow-step .step-num {
+    font-size: 0.65em;
+    font-weight: 700;
+    margin-bottom: 4px;
+    opacity: 0.7;
+  }
+  .step-client .step-num { color: #60a5fa; }
+  .step-network .step-num { color: #818cf8; }
+  .step-server .step-num { color: #34d399; }
+  .step-return .step-num { color: #f472b6; }
+  .step-vt .step-num { color: #22d3ee; }
+
+  .flow-step .step-label {
+    font-size: 0.82em;
+    font-weight: 600;
+    color: #e2e8f0;
+    margin-bottom: 3px;
+  }
+  .flow-step .step-detail {
+    font-size: 0.7em;
+    color: #94a3b8;
+    line-height: 1.4;
+  }
+  .flow-step .step-class {
+    font-size: 0.65em;
+    color: #64748b;
+    margin-top: 4px;
+    font-family: 'SF Mono', 'Fira Code', monospace;
+    background: rgba(0,0,0,0.2);
+    border-radius: 4px;
+    padding: 2px 6px;
+    word-break: break-all;
+  }
+
+  .flow-arrow-h {
+    display: flex;
+    align-items: center;
+    color: #6366f1;
+    font-size: 1.3em;
+    opacity: 0.4;
+    flex-shrink: 0;
+  }
+
+  .flow-turn {
+    display: flex;
+    justify-content: center;
+    padding: 4px 0;
+  }
+  .flow-turn-arrow {
+    color: #f472b6;
+    font-size: 1.4em;
+    opacity: 0.5;
+  }
+
+  /* ── 3-Column Layout ── */
+  .three-col {
+    display: grid;
+    grid-template-columns: 1fr 1.6fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .three-col { grid-template-columns: 1fr; }
+  }
+
+  /* ── Center Arrow ── */
+  .center-arrows {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 80px;
+    padding: 20px 0;
+  }
+  .arrow-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+  }
+  .arrow-label {
+    font-size: 0.7em;
+    color: #64748b;
+    font-weight: 600;
+  }
+  .arrow-line {
+    font-size: 1.4em;
+    color: #818cf8;
+    opacity: 0.5;
+    line-height: 1;
+  }
+
+  /* ── Consensus Detail ── */
+  .consensus-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 700px) {
+    .consensus-grid { grid-template-columns: 1fr; }
+  }
+  .consensus-col {
+    background: rgba(0,0,0,0.15);
+    border-radius: 10px;
+    padding: 14px;
+    border: 1px solid rgba(255,255,255,0.04);
+  }
+  .consensus-col-title {
+    font-weight: 700;
+    font-size: 0.95em;
+    margin-bottom: 10px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .raft-title { color: #f472b6; }
+  .paxos-title { color: #38bdf8; }
+
+  /* ── Tech Stack Bar ── */
+  .tech-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 30px;
+    padding: 20px;
+  }
+  .tech-tag {
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: 0.8em;
+    color: #94a3b8;
+    transition: all 0.15s;
+  }
+  .tech-tag:hover {
+    background: rgba(139,92,246,0.12);
+    border-color: rgba(139,92,246,0.3);
+    color: #c4b5fd;
+  }
+
+  /* ── Virtual Thread Badge ── */
+  .vt-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    background: linear-gradient(135deg, rgba(6,182,212,0.15), rgba(139,92,246,0.15));
+    border: 1px solid rgba(6,182,212,0.3);
+    border-radius: 6px;
+    padding: 3px 8px;
+    font-size: 0.72em;
+    color: #67e8f9;
+    font-weight: 600;
+  }
+
+  /* ── Animate on load ── */
+  .module, .flow-step, .sub-section {
+    animation: fadeInUp 0.5s ease-out both;
+  }
+  .module:nth-child(1) { animation-delay: 0.05s; }
+  .module:nth-child(2) { animation-delay: 0.1s; }
+  .module:nth-child(3) { animation-delay: 0.15s; }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(15px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>Lilac RPC</h1>
+  <p>面向学习与面试的轻量级分布式 RPC 框架</p>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#3b82f6"></div>客户端</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#10b981"></div>服务端</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#8b5cf6"></div>框架核心</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#fbbf24"></div>API契约</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f472b6"></div>共识层</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#06b6d4"></div>虚拟线程</div>
+    <div class="legend-item" style="color:#fbbf24; font-weight:600; font-size:0.8em">SPI = 可插拔扩展</div>
+  </div>
+</div>
+
+<div class="architecture">
+
+  <!-- ═══════ Three Column Layout ═══════ -->
+  <div class="three-col">
+
+    <!-- ── Client Module ── -->
+    <div class="module module-client">
+      <div class="module-title"><div class="icon">C</div> rpc-client</div>
+      <div class="sub-section">
+        <div class="sub-title">Spring 集成</div>
+        <div class="comp-grid">
+          <div class="comp comp-blue"><div class="dot"></div>SpringBeanPostProcessor</div>
+          <div class="comp comp-blue"><div class="dot"></div>@RpcReference 注入</div>
+          <div class="comp comp-blue"><div class="dot"></div>@RpcScan 扫描</div>
+        </div>
+      </div>
+      <div class="sub-section">
+        <div class="sub-title">代理层</div>
+        <div class="comp-grid">
+          <div class="comp comp-blue"><div class="dot"></div>RpcClientProxy</div>
+          <div class="comp comp-blue"><div class="dot"></div>JDK 动态代理</div>
+          <div class="comp comp-blue"><div class="dot"></div>CGLIB 代理</div>
+        </div>
+      </div>
+      <div class="sub-section">
+        <div class="sub-title">网络传输</div>
+        <div class="comp-grid">
+          <div class="comp comp-blue"><div class="dot"></div>NettyRpcClient</div>
+          <div class="comp comp-blue"><div class="dot"></div>ChannelProvider</div>
+          <div class="comp comp-blue"><div class="dot"></div>UnProcessedRequests</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Framework Core (Center) ── -->
+    <div class="module module-framework">
+      <div class="module-title"><div class="icon">F</div> rpc-framework 核心</div>
+
+      <div class="sub-section">
+        <div class="sub-title">注解 & 配置</div>
+        <div class="comp-grid">
+          <div class="comp comp-purple"><div class="dot"></div>@RpcService</div>
+          <div class="comp comp-purple"><div class="dot"></div>@RpcReference</div>
+          <div class="comp comp-purple"><div class="dot"></div>@RpcScan</div>
+          <div class="comp comp-purple"><div class="dot"></div>lilac-rpc.yaml</div>
+          <div class="comp comp-purple"><div class="dot"></div>VirtualThreadConfig</div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <div class="sub-title">序列化 & 压缩 <span style="color:#64748b;font-size:0.8em">— 均为 @SPI</span></div>
+        <div class="comp-grid">
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>Protobuf</div>
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>Hessian</div>
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>Gzip</div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <div class="sub-title">注册中心 <span style="color:#64748b;font-size:0.8em">— ServiceRegistry @SPI</span></div>
+        <div class="comp-grid">
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>ZooKeeper</div>
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>Nacos</div>
+          <div class="comp comp-pink comp-spi"><div class="dot"></div>Consensus</div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <div class="sub-title">负载均衡 <span style="color:#64748b;font-size:0.8em">— LoadBalance @SPI</span></div>
+        <div class="comp-grid">
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>RoundRobin</div>
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>Random</div>
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>IPHash</div>
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>LeastConn</div>
+          <div class="comp comp-purple comp-spi"><div class="dot"></div>LeastTime</div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <div class="sub-title">并发模型</div>
+        <div class="comp-grid">
+          <div class="comp comp-cyan"><div class="dot"></div>ThreadPoolFactory</div>
+          <div class="comp comp-cyan"><div class="dot"></div>Virtual Thread <span class="vt-badge">JDK 24 JEP 491</span></div>
+          <div class="comp comp-cyan"><div class="dot"></div>Platform Thread</div>
+        </div>
+      </div>
+
+      <!-- Consensus Layer -->
+      <div class="sub-section" style="border-color: rgba(244,114,182,0.15);">
+        <div class="sub-title" style="color:#f472b6">分布式共识层 — ConsensusProtocol @SPI</div>
+        <div class="consensus-grid">
+          <div class="consensus-col">
+            <div class="consensus-col-title raft-title">&#9830; Raft</div>
+            <div class="comp-grid">
+              <div class="comp comp-pink"><div class="dot"></div>RaftNode</div>
+              <div class="comp comp-pink"><div class="dot"></div>RaftElection</div>
+              <div class="comp comp-pink"><div class="dot"></div>RaftReplicator</div>
+              <div class="comp comp-pink"><div class="dot"></div>RequestVote</div>
+              <div class="comp comp-pink"><div class="dot"></div>AppendEntries</div>
+              <div class="comp comp-pink"><div class="dot"></div>InstallSnapshot</div>
+            </div>
+          </div>
+          <div class="consensus-col">
+            <div class="consensus-col-title paxos-title" style="color:#38bdf8">&#9830; Multi-Paxos</div>
+            <div class="comp-grid">
+              <div class="comp comp-blue" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border-color:rgba(56,189,248,0.2)"><div class="dot" style="background:#38bdf8"></div>PaxosProposer</div>
+              <div class="comp comp-blue" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border-color:rgba(56,189,248,0.2)"><div class="dot" style="background:#38bdf8"></div>PaxosAcceptor</div>
+              <div class="comp comp-blue" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border-color:rgba(56,189,248,0.2)"><div class="dot" style="background:#38bdf8"></div>PaxosLearner</div>
+              <div class="comp comp-blue" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border-color:rgba(56,189,248,0.2)"><div class="dot" style="background:#38bdf8"></div>MultiPaxosOpt.</div>
+              <div class="comp comp-blue" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border-color:rgba(56,189,248,0.2)"><div class="dot" style="background:#38bdf8"></div>Prepare / Accept</div>
+              <div class="comp comp-blue" style="background:rgba(56,189,248,0.12);color:#7dd3fc;border-color:rgba(56,189,248,0.2)"><div class="dot" style="background:#38bdf8"></div>Learn</div>
+            </div>
+          </div>
+        </div>
+        <div style="margin-top:10px">
+          <div class="sub-title" style="margin-bottom:8px">共识基础设施 @SPI</div>
+          <div class="comp-grid">
+            <div class="comp comp-pink comp-spi"><div class="dot"></div>ConsensusLogStore</div>
+            <div class="comp comp-pink comp-spi"><div class="dot"></div>ConsensusTransport</div>
+            <div class="comp comp-pink comp-spi"><div class="dot"></div>ConsensusStateMachine</div>
+            <div class="comp comp-pink"><div class="dot"></div>ServiceRegistrySM</div>
+            <div class="comp comp-pink"><div class="dot"></div>RpcRequestLogSM</div>
+            <div class="comp comp-pink"><div class="dot"></div>ClusterAwareStarter</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-section">
+        <div class="sub-title">扩展机制</div>
+        <div class="comp-grid">
+          <div class="comp comp-amber"><div class="dot"></div>@SPI 注解</div>
+          <div class="comp comp-amber"><div class="dot"></div>ExtensionLoader</div>
+          <div class="comp comp-amber"><div class="dot"></div>resources/extensions/</div>
+          <div class="comp comp-amber"><div class="dot"></div>SingletonFactory</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Server Module ── -->
+    <div class="module module-server">
+      <div class="module-title"><div class="icon">S</div> rpc-server</div>
+      <div class="sub-section">
+        <div class="sub-title">Spring 集成</div>
+        <div class="comp-grid">
+          <div class="comp comp-green"><div class="dot"></div>RpcServerAutoStarter</div>
+          <div class="comp comp-green"><div class="dot"></div>@RpcService 注册</div>
+          <div class="comp comp-green"><div class="dot"></div>@PreDestroy 清理</div>
+        </div>
+      </div>
+      <div class="sub-section">
+        <div class="sub-title">网络传输</div>
+        <div class="comp-grid">
+          <div class="comp comp-green"><div class="dot"></div>NettyRpcServer</div>
+          <div class="comp comp-green"><div class="dot"></div>RpcMessageEncoder</div>
+          <div class="comp comp-green"><div class="dot"></div>RpcMessageDecoder</div>
+          <div class="comp comp-green"><div class="dot"></div>IdleStateHandler</div>
+        </div>
+      </div>
+      <div class="sub-section">
+        <div class="sub-title">请求处理</div>
+        <div class="comp-grid">
+          <div class="comp comp-green"><div class="dot"></div>NettyRpcServerHandler</div>
+          <div class="comp comp-green"><div class="dot"></div>RpcRequestHandler</div>
+          <div class="comp comp-cyan"><div class="dot"></div>Virtual Thread 执行</div>
+        </div>
+      </div>
+      <div class="sub-section">
+        <div class="sub-title">集群模式</div>
+        <div class="comp-grid">
+          <div class="comp comp-green"><div class="dot"></div>Leader/Follower 路由</div>
+          <div class="comp comp-green"><div class="dot"></div>ConsensusServiceProvider</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- three-col -->
+
+  <!-- ── called-api ── -->
+  <div class="module module-api" style="max-width:500px; margin:0 auto;">
+    <div class="module-title"><div class="icon">A</div> called-api — 服务契约</div>
+    <div class="comp-grid" style="justify-content:center">
+      <div class="comp comp-amber"><div class="dot"></div>服务接口定义</div>
+      <div class="comp comp-amber"><div class="dot"></div>DTO 数据传输对象</div>
+      <div class="comp comp-amber"><div class="dot"></div>Protobuf Proto 文件</div>
+    </div>
+  </div>
+
+  <!-- ═══════ RPC Call Flow ═══════ -->
+  <div class="flow-section">
+    <div class="flow-title">RPC 调用流程</div>
+    <div class="flow-container">
+
+      <!-- Phase 1: Client Side -->
+      <div class="flow-phase">
+        <div class="flow-phase-label phase-client">▸ 客户端（rpc-client）</div>
+        <div class="flow-row">
+          <div class="flow-step step-client">
+            <div class="step-num">①</div>
+            <div class="step-label">接口方法调用</div>
+            <div class="step-detail">用户调用 @RpcReference 标注的接口方法</div>
+            <div class="step-class">HelloService.hello()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-client">
+            <div class="step-num">②</div>
+            <div class="step-label">代理拦截</div>
+            <div class="step-detail">JDK/CGLIB 代理捕获方法调用，封装为 RpcRequest</div>
+            <div class="step-class">RpcClientProxy.invoke()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-client">
+            <div class="step-num">③</div>
+            <div class="step-label">服务发现</div>
+            <div class="step-detail">从注册中心(ZK/Nacos/Consensus)查询可用服务列表</div>
+            <div class="step-class">ServiceRegistry.lookupService()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-client">
+            <div class="step-num">④</div>
+            <div class="step-label">负载均衡选节点</div>
+            <div class="step-detail">从候选列表中按策略(轮询/随机/最小时延等)选取一个</div>
+            <div class="step-class">LoadBalance.selectService()</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 2: Network Transfer (Client → Server) -->
+      <div class="flow-phase">
+        <div class="flow-phase-label phase-network">▸ 网络传输（客户端 → 服务端）</div>
+        <div class="flow-row">
+          <div class="flow-step step-network">
+            <div class="step-num">⑤</div>
+            <div class="step-label">序列化</div>
+            <div class="step-detail">RpcRequest 序列化为二进制(Protobuf/Hessian)</div>
+            <div class="step-class">Serializer.serialize()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-network">
+            <div class="step-num">⑥</div>
+            <div class="step-label">压缩</div>
+            <div class="step-detail">二进制数据压缩减少传输量(Gzip)</div>
+            <div class="step-class">Compress.compress()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-network">
+            <div class="step-num">⑦</div>
+            <div class="step-label">Netty 编码发送</div>
+            <div class="step-detail">封装为 RpcMessage，通过 Netty Channel 写出到服务端</div>
+            <div class="step-class">RpcMessageEncoder → Channel</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-network">
+            <div class="step-num">⑧</div>
+            <div class="step-label">异步等待响应</div>
+            <div class="step-detail">将 CompletableFuture 存入 UnProcessedRequests，不阻塞</div>
+            <div class="step-class">UnProcessedRequests.put()</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Phase 3: Server Side -->
+      <div class="flow-phase">
+        <div class="flow-phase-label phase-server">▸ 服务端（rpc-server）</div>
+        <div class="flow-row">
+          <div class="flow-step step-server">
+            <div class="step-num">⑨</div>
+            <div class="step-label">Netty 解码接收</div>
+            <div class="step-detail">RpcMessageDecoder 解码，还原 RpcRequest</div>
+            <div class="step-class">RpcMessageDecoder.decode()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-server">
+            <div class="step-num">⑩</div>
+            <div class="step-label">解压 & 反序列化</div>
+            <div class="step-detail">Gzip 解压 → Protobuf/Hessian 反序列化</div>
+            <div class="step-class">Compress.decompress() → Serializer.deserialize()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-vt">
+            <div class="step-num">⑪</div>
+            <div class="step-label">提交虚拟线程</div>
+            <div class="step-detail">Netty IO线程将业务方法调用提交到虚拟线程执行器</div>
+            <div class="step-class">virtualThreadExecutor.execute()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-server">
+            <div class="step-num">⑫</div>
+            <div class="step-label">查找服务实例</div>
+            <div class="step-detail">从 ServiceProvider 中根据服务名获取已注册的 Bean</div>
+            <div class="step-class">ServiceProvider.getService()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-server">
+            <div class="step-num">⑬</div>
+            <div class="step-label">反射调用方法</div>
+            <div class="step-detail">Method.invoke() 执行业务方法，返回结果</div>
+            <div class="step-class">RpcRequestHandler.handle()</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Turn around -->
+      <div class="flow-turn">
+        <div class="flow-turn-arrow">⬇  响应原路返回  ⬇</div>
+      </div>
+
+      <!-- Phase 4: Return Path -->
+      <div class="flow-phase">
+        <div class="flow-phase-label phase-return">▸ 响应返回（服务端 → 客户端）</div>
+        <div class="flow-row">
+          <div class="flow-step step-return">
+            <div class="step-num">⑭</div>
+            <div class="step-label">封装响应</div>
+            <div class="step-detail">构建 RpcResponse(requestId, result, serverAddress)</div>
+            <div class="step-class">RpcResponse.success()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-return">
+            <div class="step-num">⑮</div>
+            <div class="step-label">序列化+压缩+编码</div>
+            <div class="step-detail">响应数据经 Protobuf 编码 + Gzip 压缩 + RpcMessage 封装</div>
+            <div class="step-class">RpcMessageEncoder</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-return">
+            <div class="step-num">⑯</div>
+            <div class="step-label">Netty 写回客户端</div>
+            <div class="step-detail">ctx.writeAndFlush(rpcMessage) 异步写回</div>
+            <div class="step-class">Channel.writeAndFlush()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-return">
+            <div class="step-num">⑰</div>
+            <div class="step-label">客户端解码回调</div>
+            <div class="step-detail">NettyRpcClientHandler 收到响应，complete 对应 Future</div>
+            <div class="step-class">UnProcessedRequests.complete()</div>
+          </div>
+          <div class="flow-arrow-h">→</div>
+          <div class="flow-step step-return">
+            <div class="step-num">⑱</div>
+            <div class="step-label">代理返回结果</div>
+            <div class="step-detail">future.join() 拿到结果，返回给调用方</div>
+            <div class="step-class">RpcClientProxy → 用户代码</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══════ Tech Stack ═══════ -->
+  <div class="tech-bar">
+    <div class="tech-tag">Java 24</div>
+    <div class="tech-tag">Spring Boot 3.5</div>
+    <div class="tech-tag">Netty 4.1</div>
+    <div class="tech-tag">Protobuf</div>
+    <div class="tech-tag">Hessian</div>
+    <div class="tech-tag">ZooKeeper</div>
+    <div class="tech-tag">Nacos</div>
+    <div class="tech-tag">Raft</div>
+    <div class="tech-tag">Multi-Paxos</div>
+    <div class="tech-tag">Virtual Thread</div>
+    <div class="tech-tag">SPI</div>
+    <div class="tech-tag">CGLIB</div>
+    <div class="tech-tag">Jackson YAML</div>
+    <div class="tech-tag">Gzip</div>
+  </div>
+
+</div>
+
+</body>
+</html>
