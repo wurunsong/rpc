@@ -22,6 +22,8 @@ lilac-rpc:
   server-port: 10180
   max-idle-time: 1
   server-address: 127.0.0.1
+  virtual-thread:
+    enabled: false    # true: 虚拟线程模式(JDK21+可用，推荐JDK24+以避免synchronized pinning问题), false: 平台线程模式
 
 #  consensus:
 #    protocol: raft    # raft / paxos，切换共识算法

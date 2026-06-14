@@ -19,6 +19,8 @@ import lilac.rpcframework.remote.handler.RpcRequestHandler;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.producer.KafkaProducer;
 
+import java.util.concurrent.ExecutorService;
+
 import static lilac.rpcframework.remote.constant.RpcConstant.*;
 
 @Slf4j
@@ -38,15 +40,30 @@ public class NettyRpcServerHandler extends ChannelInboundHandlerAdapter {
     private final String kafkaTopic;
     private final ClusterAwareStarter clusterAwareStarter;
 
+    /**
+     * 虚拟线程模式开关
+     * 启用后，RPC业务方法将在虚拟线程中执行，实现海量并发
+     */
+    private final boolean virtualThreadEnabled;
+    private final ExecutorService virtualThreadExecutor;
+
     public NettyRpcServerHandler(KafkaProducer<String, RpcRequest> producer, String kafkaTopic) {
-        this(producer, kafkaTopic, null);
+        this(producer, kafkaTopic, null, false, null);
     }
 
     public NettyRpcServerHandler(KafkaProducer<String, RpcRequest> producer, String kafkaTopic, ClusterAwareStarter clusterAwareStarter) {
+        this(producer, kafkaTopic, clusterAwareStarter, false, null);
+    }
+
+    public NettyRpcServerHandler(KafkaProducer<String, RpcRequest> producer, String kafkaTopic,
+                                  ClusterAwareStarter clusterAwareStarter,
+                                  boolean virtualThreadEnabled, ExecutorService virtualThreadExecutor) {
         this.requestHandler = SingletonFactory.getInstance(RpcRequestHandler.class);
         this.producer = producer;
         this.kafkaTopic = kafkaTopic;
         this.clusterAwareStarter = clusterAwareStarter;
+        this.virtualThreadEnabled = virtualThreadEnabled;
+        this.virtualThreadExecutor = virtualThreadExecutor;
     }
 
     @Override
@@ -63,51 +80,60 @@ public class NettyRpcServerHandler extends ChannelInboundHandlerAdapter {
                 if (messageType == HEARTBEAT_REQUEST_TYPE) {
                     rpcMessage.setMessageType(HEARTBEAT_RESPONSE_TYPE);
                     rpcMessage.setData(PONG);
+                    ctx.writeAndFlush(rpcMessage).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);
                 } else {
                     idleCounter = 0;
                     RpcRequest rpcRequest = (RpcRequest) ((RpcMessage) msg).getData();
-                    // 将请求发送到 Kafka 队列
-//                    ProducerRecord<String, RpcRequest> record = new ProducerRecord<>(kafkaTopic, rpcRequest);
-//                    producer.send(record, (metadata, exception) -> {
-//                        if (exception != null) {
-//                            log.error("Error sending request to Kafka: {}", exception.getMessage());
-//                        } else {
-//                            log.info("Request sent to Kafka topic: {}", kafkaTopic);
-//                        }
-//                    });
-//
-//                    Consumer consumer = new Consumer("127.0.0.1:9092", "rpc-request");
-//                    consumer.startConsuming();
 
-                    Object handledResult = requestHandler.handle(rpcRequest);
-                    rpcMessage.setMessageType(RESPONSE_TYPE);
-
-                    // 集群模式下的 Leader/Follower 路由
-                    if (clusterAwareStarter != null && clusterAwareStarter.isClusterModeEnabled()) {
-                        if (!clusterAwareStarter.isLeader()) {
-                            // Follower 收到请求，返回重定向响应
-                            String leaderAddress = clusterAwareStarter.getLeaderRpcAddress();
-                            log.info("Follower redirecting to leader: {}", leaderAddress);
-                            // 将 leader 地址放入响应，客户端可据此重试
-                        }
-                        // Leader 正常处理
-                    }
-
-                    if (ctx.channel().isActive() && ctx.channel().isWritable()) {
-                        RpcResponse<Object> success = RpcResponse.success(handledResult, rpcRequest.getRequestId(), serverAddress);
-                        rpcMessage.setData(success);
+                    if (virtualThreadEnabled && virtualThreadExecutor != null) {
+                        // 虚拟线程模式：在虚拟线程中执行业务方法，不阻塞Netty IO线程
+                        virtualThreadExecutor.execute(() -> handleRequest(ctx, rpcRequest, rpcMessage));
                     } else {
-                        RpcResponse<Object> fail = RpcResponse.fail(serverAddress);
-                        rpcMessage.setData(fail);
-                        log.error("Process request [{}] error!", rpcRequest.getRequestId());
+                        // 平台线程模式：在handlerGroup的EventLoop中同步执行
+                        handleRequest(ctx, rpcRequest, rpcMessage);
                     }
                 }
-                ctx.writeAndFlush(rpcMessage).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);
             }
-        }  catch (Exception e) {
+        } catch (Exception e) {
             log.error("Process request [{}] error, {} ", msg, e.getMessage());
         } finally {
             ReferenceCountUtil.release(msg);
+        }
+    }
+
+    /**
+     * 处理RPC请求并写回响应
+     * 在虚拟线程模式中，此方法在虚拟线程中执行；在平台线程模式中，在EventLoop中执行
+     */
+    private void handleRequest(ChannelHandlerContext ctx, RpcRequest rpcRequest, RpcMessage rpcMessage) {
+        try {
+            Object handledResult = requestHandler.handle(rpcRequest);
+            rpcMessage.setMessageType(RESPONSE_TYPE);
+
+            // 集群模式下的 Leader/Follower 路由
+            if (clusterAwareStarter != null && clusterAwareStarter.isClusterModeEnabled()) {
+                if (!clusterAwareStarter.isLeader()) {
+                    // Follower 收到请求，返回重定向响应
+                    String leaderAddress = clusterAwareStarter.getLeaderRpcAddress();
+                    log.info("Follower redirecting to leader: {}", leaderAddress);
+                    // 将 leader 地址放入响应，客户端可据此重试
+                }
+                // Leader 正常处理
+            }
+
+            if (ctx.channel().isActive() && ctx.channel().isWritable()) {
+                RpcResponse<Object> success = RpcResponse.success(handledResult, rpcRequest.getRequestId(), serverAddress);
+                rpcMessage.setData(success);
+            } else {
+                RpcResponse<Object> fail = RpcResponse.fail(serverAddress);
+                rpcMessage.setData(fail);
+                log.error("Process request [{}] error!", rpcRequest.getRequestId());
+            }
+
+            // 虚拟线程模式下，writeAndFlush是线程安全的，Netty会将其调度到对应的EventLoop执行
+            ctx.writeAndFlush(rpcMessage).addListener(ChannelFutureListener.CLOSE_ON_FAILURE);
+        } catch (Exception e) {
+            log.error("Handle request [{}] error in virtual thread: {}", rpcRequest.getRequestId(), e.getMessage());
         }
     }
 

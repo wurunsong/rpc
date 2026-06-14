@@ -30,6 +30,24 @@ public class ThreadPoolFactory {
         return threadPool;
     }
 
+    /**
+     * 创建虚拟线程 ExecutorService
+     * 每次提交任务都会创建一个新的虚拟线程，由JVM调度到载体线程上执行
+     * 适用于IO密集型的RPC请求处理场景
+     *
+     * @param threadPoolName 线程池名称（用于日志和缓存key）
+     * @return 基于虚拟线程的 ExecutorService
+     */
+    public static ExecutorService createVirtualThreadExecutor(String threadPoolName) {
+        ExecutorService threadPool = THREAD_POOLS.computeIfAbsent(threadPoolName,
+                key -> innerCreateVirtualThreadExecutor(key));
+
+        if (threadPool.isShutdown() || threadPool.isTerminated()) {
+            THREAD_POOLS.remove(threadPoolName);
+            threadPool = THREAD_POOLS.computeIfAbsent(threadPoolName, key -> innerCreateVirtualThreadExecutor(key));
+        }
+        return threadPool;
+    }
 
     private static ExecutorService innerCreateThreadPool(String threadPoolName, ThreadPoolConfig threadPoolConfig, boolean daemon) {
         ThreadFactory threadFactory = createThreadFactory(threadPoolName, daemon);
@@ -41,6 +59,18 @@ public class ThreadPoolFactory {
                 threadPoolConfig.getWorkQueue(),
                 threadFactory
         );
+    }
+
+    /**
+     * 创建虚拟线程 ExecutorService
+     * 使用 Thread.ofVirtual().factory() 创建虚拟线程工厂
+     * 虚拟线程在IO等待时会自动让出载体线程，实现海量并发
+     */
+    private static ExecutorService innerCreateVirtualThreadExecutor(String threadPoolName) {
+        Thread.Builder.OfVirtual virtualThreadBuilder = Thread.ofVirtual().name(threadPoolName + "-vt-", 0);
+        ExecutorService executor = Executors.newThreadPerTaskExecutor(virtualThreadBuilder.factory());
+        log.info("Created virtual thread executor [{}]", threadPoolName);
+        return executor;
     }
 
     private static ThreadFactory createThreadFactory(String threadPoolName, boolean daemon) {

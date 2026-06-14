@@ -28,6 +28,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Objects;
 import java.util.Properties;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
 
 @Component
@@ -51,11 +52,15 @@ public class NettyRpcServer {
     private NioEventLoopGroup bossGroup;
     private NioEventLoopGroup workerGroup;
     private DefaultEventLoopGroup handlerGroup;
+    private ExecutorService virtualThreadExecutor;
 
     private final ClusterAwareStarter clusterAwareStarter;
+    private final boolean virtualThreadEnabled;
 
     public NettyRpcServer(ClusterAwareStarter clusterAwareStarter) {
         this.clusterAwareStarter = clusterAwareStarter;
+        this.virtualThreadEnabled = yamlConfig.getLilacRpc().getVirtualThread() != null
+                && yamlConfig.getLilacRpc().getVirtualThread().isEnabled();
     }
     /**
      * 启动服务
@@ -78,10 +83,19 @@ public class NettyRpcServer {
 
         bossGroup = new NioEventLoopGroup(1);   // 处理连接请求
         workerGroup = new NioEventLoopGroup(Runtime.getRuntime().availableProcessors() / 2);    // 处理IO
-        handlerGroup = new DefaultEventLoopGroup(
-                Runtime.getRuntime().availableProcessors() / 2,
-                ThreadPoolFactory.createThreadPool("server-handler-pool")
-        );  // 处理业务
+
+        if (virtualThreadEnabled) {
+            // 虚拟线程模式：业务方法在虚拟线程中执行
+            virtualThreadExecutor = ThreadPoolFactory.createVirtualThreadExecutor("rpc-server-vt");
+            handlerGroup = new DefaultEventLoopGroup(Runtime.getRuntime().availableProcessors() / 2);
+            log.info("Virtual thread mode enabled for RPC server");
+        } else {
+            // 平台线程模式：传统线程池
+            handlerGroup = new DefaultEventLoopGroup(
+                    Runtime.getRuntime().availableProcessors() / 2,
+                    ThreadPoolFactory.createThreadPool("server-handler-pool")
+            );
+        }
 
         try {
 
@@ -100,7 +114,7 @@ public class NettyRpcServer {
                             pipeline.addLast(new IdleStateHandler(30, 0, 0, TimeUnit.SECONDS));
                             pipeline.addLast(new RpcMessageEncoder());
                             pipeline.addLast(new RpcMessageDecoder());
-                            pipeline.addLast(handlerGroup, new NettyRpcServerHandler(producer, kafkaTopic));
+                            pipeline.addLast(handlerGroup, new NettyRpcServerHandler(producer, kafkaTopic, clusterAwareStarter, virtualThreadEnabled, virtualThreadExecutor));
                         }
                     });
 
@@ -124,6 +138,15 @@ public class NettyRpcServer {
         }
         if (handlerGroup != null) {
             handlerGroup.shutdownGracefully();
+        }
+        if (virtualThreadExecutor != null) {
+            virtualThreadExecutor.shutdown();
+            try {
+                virtualThreadExecutor.awaitTermination(60, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                log.error("Virtual thread executor shutdown error: {}", e.getMessage());
+                virtualThreadExecutor.shutdownNow();
+            }
         }
         log.info("Netty EventLoopGroups shutdown completed.");
 

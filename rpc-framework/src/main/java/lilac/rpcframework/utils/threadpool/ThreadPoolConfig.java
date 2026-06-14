@@ -26,4 +26,10 @@ public class ThreadPoolConfig {
     private TimeUnit unit = DEFAULT_TIME_UNIT;
     // 使用有界队列
     private BlockingQueue<Runnable> workQueue = new ArrayBlockingQueue<>(BLOCKING_QUEUE_CAPACITY);
+
+    /**
+     * 是否启用虚拟线程模式
+     * 启用后，业务方法将在虚拟线程中执行，支持海量并发连接
+     */
+    private boolean virtualThreadEnabled = false;
 }

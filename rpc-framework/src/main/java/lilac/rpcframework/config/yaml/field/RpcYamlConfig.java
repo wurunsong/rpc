@@ -12,6 +12,7 @@ public class RpcYamlConfig {
     private CodecYamlConfig codec;
     private LoadBalanceYamlConfig loadbalance;
     private ConsensusYamlConfig consensus;
+    private VirtualThreadYamlConfig virtualThread;
 
     void initialize() {
 
@@ -68,6 +69,12 @@ public class RpcYamlConfig {
 
         if (consensus != null) {
             consensus.initialize();
+        }
+
+        if (virtualThread != null) {
+            virtualThread.initialize();
+        } else {
+            virtualThread = new VirtualThreadYamlConfig();
         }
 
         if (registry == null || compress == null || codec == null || loadbalance == null) {
@@ -146,5 +153,13 @@ public class RpcYamlConfig {
 
     public void setConsensus(ConsensusYamlConfig consensus) {
         this.consensus = consensus;
+    }
+
+    public VirtualThreadYamlConfig getVirtualThread() {
+        return virtualThread;
+    }
+
+    public void setVirtualThread(VirtualThreadYamlConfig virtualThread) {
+        this.virtualThread = virtualThread;
     }
 }
