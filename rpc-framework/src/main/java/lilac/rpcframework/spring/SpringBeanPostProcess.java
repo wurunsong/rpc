@@ -64,7 +64,7 @@ public class SpringBeanPostProcess implements BeanPostProcessor {
                 // 既没有指定注册名称，也没有实现接口，就用提供服务的类名作为注册名称
                 rpcServiceConfig.setFullyExposeName(bean.getClass().getSimpleName());
             }
-
+            // 将服务端的ip发布到注册中心
             serviceProvider.publishService(rpcServiceConfig);
         }
         return bean;
@@ -107,7 +107,7 @@ public class SpringBeanPostProcess implements BeanPostProcessor {
                 Object proxy = rpcClientProxy.getProxy(field.getType());
                 field.setAccessible(true);
                 try {
-                    // 用proxy类代替bean中字段的原始类
+                    // 在客户端，用proxy类代替bean中字段的原始类
                     field.set(bean, proxy);
                 } catch (IllegalAccessException e) {
                     log.error("init rpc proxy error: bean name = {}, field = {}, error message = {}",

@@ -28,14 +28,13 @@ public class Protobuf implements Serializer {
 
         if (o instanceof RpcRequest) {
             // 转换成protobuf下的子类
-            protoMessage = convertRequestToProto((RpcRequest) o);
+            protoMessage = convertRequestToProto((RpcRequest) o); // 每一个对象都需要自己手动映射
         } else if (o instanceof RpcResponse) {
             protoMessage = convertResponseToProto((RpcResponse) o);
         } else {
             log.error("Protobuf serialize error, not supported obj: {}", o.getClass().getName());
             return null;
         }
-
 
         return protoMessage.toByteArray();
     }
