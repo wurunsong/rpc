@@ -127,6 +127,11 @@ public class RaftElection {
 
         log.info("Node={} starts election for term={}", selfId, newTerm);
 
+        if (votesReceived.get() > clusterSize / 2) {
+            becomeLeader();
+            return;
+        }
+
         // 构造 RequestVote 请求
         RequestVoteRequest request = RequestVoteRequest.builder()
                 .term(newTerm)

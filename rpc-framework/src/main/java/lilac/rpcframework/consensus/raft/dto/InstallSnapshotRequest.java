@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 /**
  * Raft 安装快照 RPC 请求
  * 用于落后较多的 Follower 快速追赶日志
@@ -13,7 +15,9 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class InstallSnapshotRequest {
+public class InstallSnapshotRequest implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** Leader 的任期号 */
     private long term;

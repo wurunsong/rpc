@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 /**
  * Paxos Phase 2 Accept 请求
  * Proposer 向 Acceptors 发起 Accept
@@ -13,7 +15,9 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AcceptRequest {
+public class AcceptRequest implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** 提案编号 */
     private long proposalNumber;

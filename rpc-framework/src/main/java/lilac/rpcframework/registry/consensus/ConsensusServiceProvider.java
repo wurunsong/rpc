@@ -1,10 +1,8 @@
 package lilac.rpcframework.registry.consensus;
 
 import lilac.rpcframework.config.RpcServiceConfig;
+import lilac.rpcframework.consensus.ConsensusBootstrap;
 import lilac.rpcframework.consensus.ConsensusConfig;
-import lilac.rpcframework.consensus.ConsensusProtocol;
-import lilac.rpcframework.consensus.ConsensusResult;
-import lilac.rpcframework.consensus.statemachine.ServiceRegistryStateMachine;
 import lilac.rpcframework.extension.ExtensionLoader;
 import lilac.rpcframework.provider.ServiceProvider;
 import lombok.extern.slf4j.Slf4j;
@@ -25,12 +23,16 @@ public class ConsensusServiceProvider implements ServiceProvider {
     /** 本地服务缓存 */
     private final Map<String, Object> SERVICE_MAP = new ConcurrentHashMap<>();
 
+    private final ConsensusBootstrap consensusBootstrap = ConsensusBootstrap.getInstance();
+
     private ConsensusServiceRegistry consensusServiceRegistry;
 
     private ConsensusConfig config;
 
     public ConsensusServiceProvider() {
-        // 延迟初始化
+        this.consensusServiceRegistry = (ConsensusServiceRegistry) Objects.requireNonNull(
+                ExtensionLoader.getExtensionLoader(lilac.rpcframework.registry.ServiceRegistry.class))
+                .getExtension("consensus");
     }
 
     /**
@@ -69,6 +71,7 @@ public class ConsensusServiceProvider implements ServiceProvider {
         try {
             this.addService(config);
 
+            ensureInitialized();
             if (consensusServiceRegistry != null && this.config != null) {
                 InetSocketAddress address = new InetSocketAddress(
                         this.config.getHostAddress(),
@@ -78,5 +81,13 @@ public class ConsensusServiceProvider implements ServiceProvider {
         } catch (Exception e) {
             log.error("Publish service error: {}", e.getMessage());
         }
+    }
+
+    private void ensureInitialized() {
+        if (this.config != null) {
+            return;
+        }
+        consensusBootstrap.start();
+        this.config = consensusBootstrap.getConsensusConfig();
     }
 }

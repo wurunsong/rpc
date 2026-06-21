@@ -25,6 +25,7 @@ public class RaftReplicator {
     private final ConsensusLogStore logStore;
     private final ConsensusTransport transport;
     private final RaftElection election;
+    private final Runnable commitIndexAdvancedCallback;
 
     /** 每个 Follower 的 nextIndex：下一次要发送的日志索引 */
     private final Map<String, Long> nextIndexMap = new ConcurrentHashMap<>();
@@ -46,12 +47,13 @@ public class RaftReplicator {
 
     public RaftReplicator(String leaderId, int clusterSize,
                           ConsensusLogStore logStore, ConsensusTransport transport,
-                          RaftElection election) {
+                          RaftElection election, Runnable commitIndexAdvancedCallback) {
         this.leaderId = leaderId;
         this.clusterSize = clusterSize;
         this.logStore = logStore;
         this.transport = transport;
         this.election = election;
+        this.commitIndexAdvancedCallback = commitIndexAdvancedCallback;
     }
 
     /**
@@ -220,6 +222,9 @@ public class RaftReplicator {
 
             if (replications > clusterSize / 2) {
                 logStore.setCommitIndex(n);
+                if (commitIndexAdvancedCallback != null) {
+                    commitIndexAdvancedCallback.run();
+                }
                 log.debug("Advanced commitIndex to {}", n);
             }
         }

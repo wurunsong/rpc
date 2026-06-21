@@ -28,6 +28,7 @@ public class RaftNode {
     private final ConsensusStateMachine stateMachine;
     private final RaftElection election;
     private final RaftReplicator replicator;
+    private final int clusterSize;
 
     /** 已提交的监听器列表 */
     private final List<CommitListener> commitListeners = new CopyOnWriteArrayList<>();
@@ -44,11 +45,11 @@ public class RaftNode {
         this.stateMachine = stateMachine;
 
         // 初始化选举管理器
-        int clusterSize = parseClusterSize(config.getClusterMembers());
+        this.clusterSize = parseClusterSize(config.getClusterMembers());
         this.election = new RaftElection(nodeId, transport, logStore, clusterSize, config.getElectionTimeoutMs());
 
         // 初始化日志复制器
-        this.replicator = new RaftReplicator(nodeId, clusterSize, logStore, transport, election);
+        this.replicator = new RaftReplicator(nodeId, clusterSize, logStore, transport, election, this::applyCommittedEntries);
 
         // 设置选举回调
         election.setOnElectionTimeout(this::onElectionTimeout);
@@ -60,6 +61,9 @@ public class RaftNode {
      */
     public void start() {
         election.start();
+        if (clusterSize == 1) {
+            election.startElection();
+        }
         log.info("RaftNode started, nodeId={}", nodeId);
     }
 
@@ -94,8 +98,13 @@ public class RaftNode {
         // 追加到本地日志
         logStore.append(entry);
 
-        // 通知复制器立即复制
-        replicator.replicate();
+        if (clusterSize == 1) {
+            logStore.setCommitIndex(nextIndex);
+            applyCommittedEntries();
+        } else {
+            // 通知复制器立即复制
+            replicator.replicate();
+        }
 
         log.debug("Leader appended entry at index={}, term={}", nextIndex, election.getCurrentTerm());
         return true;

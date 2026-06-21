@@ -39,6 +39,7 @@ public class PaxosConsensusProtocol implements ConsensusProtocol {
 
     /** 当前 Leader ID（Multi-Paxos 优化用） */
     private volatile String currentLeaderId = null;
+    private int clusterSize = 1;
 
     private volatile boolean initialized = false;
 
@@ -56,7 +57,7 @@ public class PaxosConsensusProtocol implements ConsensusProtocol {
                 .getExtension("service-registry");
 
         // 初始化 Paxos 三个角色
-        int clusterSize = parseClusterSize(config.getClusterMembers());
+        clusterSize = parseClusterSize(config.getClusterMembers());
         this.proposer = new PaxosProposer(config.getSelfId(), transport, clusterSize);
         this.acceptor = new PaxosAcceptor(config.getSelfId());
         this.learner = new PaxosLearner(config.getSelfId(), stateMachine);
@@ -72,6 +73,10 @@ public class PaxosConsensusProtocol implements ConsensusProtocol {
 
         // 注册提交监听器
         learner.addCommitListener(this::onEntryCommitted);
+
+        if (clusterSize == 1) {
+            currentLeaderId = config.getSelfId();
+        }
 
         initialized = true;
         log.info("PaxosConsensusProtocol initialized, nodeId={}, cluster={}",
@@ -140,7 +145,8 @@ public class PaxosConsensusProtocol implements ConsensusProtocol {
 
     @Override
     public boolean isLeader() {
-        return multiPaxosOptimizer != null && multiPaxosOptimizer.isLeaderConfirmed();
+        return config != null && config.getSelfId().equals(currentLeaderId)
+                || (multiPaxosOptimizer != null && multiPaxosOptimizer.isLeaderConfirmed());
     }
 
     @Override
@@ -172,7 +178,7 @@ public class PaxosConsensusProtocol implements ConsensusProtocol {
                             .nodeId(parts[0])
                             .host(parts[1])
                             .consensusPort(Integer.parseInt(parts[2]))
-                            .rpcPort(config.getRpcPort())
+                            .rpcPort(parts.length >= 4 ? Integer.parseInt(parts[3]) : config.getRpcPort())
                             .alive(true)
                             .build());
                 }

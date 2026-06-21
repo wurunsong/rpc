@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 /**
  * Paxos Learn 响应
  */
@@ -12,7 +14,9 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class LearnResponse {
+public class LearnResponse implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** 实例ID */
     private long instanceId;

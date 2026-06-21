@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 /**
  * Raft 追加日志 RPC 请求
  */
@@ -12,7 +14,9 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class AppendEntriesRequest {
+public class AppendEntriesRequest implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** Leader 的任期号 */
     private long term;

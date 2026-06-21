@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 /**
  * Paxos Learn 请求
  * 当一个值被选定后，通知所有 Learner
@@ -13,7 +15,9 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class LearnRequest {
+public class LearnRequest implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** 实例ID */
     private long instanceId;

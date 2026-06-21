@@ -27,15 +27,21 @@ public class ConsensusClusterManager implements ClusterManager {
     private volatile boolean started = false;
 
     public ConsensusClusterManager(ConsensusConfig config) {
-        this.config = config;
-        // 通过 SPI 加载共识协议实现
-        this.consensusProtocol = Objects.requireNonNull(
+        this(config, Objects.requireNonNull(
                 ExtensionLoader.getExtensionLoader(ConsensusProtocol.class))
-                .getExtension(config.getProtocol());
+                .getExtension(config.getProtocol()));
+    }
+
+    public ConsensusClusterManager(ConsensusConfig config, ConsensusProtocol consensusProtocol) {
+        this.config = config;
+        this.consensusProtocol = consensusProtocol;
     }
 
     @Override
     public void startCluster() {
+        if (started) {
+            return;
+        }
         consensusProtocol.init(config);
         started = true;
         log.info("Cluster started, nodeId={}, protocol={}", config.getSelfId(), config.getProtocol());
@@ -43,6 +49,9 @@ public class ConsensusClusterManager implements ClusterManager {
 
     @Override
     public void shutdownCluster() {
+        if (!started) {
+            return;
+        }
         consensusProtocol.shutdown();
         started = false;
         log.info("Cluster shutdown, nodeId={}", config.getSelfId());

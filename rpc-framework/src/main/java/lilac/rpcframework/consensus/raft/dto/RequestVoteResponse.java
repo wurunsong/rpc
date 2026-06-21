@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 /**
  * Raft 请求投票 RPC 响应
  */
@@ -12,7 +14,9 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class RequestVoteResponse {
+public class RequestVoteResponse implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** 当前任期号，用于候选人更新自己 */
     private long term;

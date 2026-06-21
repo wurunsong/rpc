@@ -1,17 +1,20 @@
 package lilac.rpcframework.registry.consensus;
 
+import lilac.rpcframework.consensus.ConsensusBootstrap;
 import lilac.rpcframework.consensus.ConsensusProtocol;
-import lilac.rpcframework.consensus.ConsensusResult;
 import lilac.rpcframework.consensus.statemachine.ServiceRegistryStateMachine;
-import lilac.rpcframework.extension.ExtensionLoader;
 import lilac.rpcframework.loadbalance.LoadBalance;
 import lilac.rpcframework.registry.ServiceRegistry;
 import lilac.rpcframework.remote.dto.RpcRequest;
 import lombok.extern.slf4j.Slf4j;
 
 import java.net.InetSocketAddress;
+import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 
 /**
  * 基于共识协议的服务注册中心
@@ -21,6 +24,9 @@ import java.util.Objects;
  */
 @Slf4j
 public class ConsensusServiceRegistry implements ServiceRegistry {
+
+    private final ConsensusBootstrap consensusBootstrap = ConsensusBootstrap.getInstance();
+    private final Set<String> localRegistrations = Collections.newSetFromMap(new ConcurrentHashMap<>());
 
     private ConsensusProtocol consensusProtocol;
     private ServiceRegistryStateMachine stateMachine;
@@ -43,34 +49,29 @@ public class ConsensusServiceRegistry implements ServiceRegistry {
 
     @Override
     public void register(String rpcServiceName, InetSocketAddress inetSocketAddress) {
-        if (consensusProtocol == null) {
-            log.error("ConsensusServiceRegistry not initialized");
-            return;
-        }
+        ensureInitialized();
 
         String address = inetSocketAddress.getHostString() + ":" + inetSocketAddress.getPort();
         byte[] command = ServiceRegistryStateMachine.buildRegisterCommand(rpcServiceName, address);
 
-        consensusProtocol.submit(command)
-                .thenAccept(result -> {
-                    if (result.isSuccess()) {
-                        log.info("Service registered via consensus: {} -> {}", rpcServiceName, address);
-                    } else {
-                        log.error("Failed to register service via consensus: {}", result.getErrorMessage());
-                    }
-                })
-                .exceptionally(ex -> {
-                    log.error("Error registering service via consensus: {}", ex.getMessage());
-                    return null;
-                });
+        try {
+            var result = consensusProtocol.submit(command)
+                    .orTimeout(5, TimeUnit.SECONDS)
+                    .join();
+            if (result.isSuccess()) {
+                localRegistrations.add(rpcServiceName + "@" + address);
+                log.info("Service registered via consensus: {} -> {}", rpcServiceName, address);
+            } else {
+                log.error("Failed to register service via consensus: {}", result.getErrorMessage());
+            }
+        } catch (CompletionException e) {
+            log.error("Error registering service via consensus: {}", e.getMessage());
+        }
     }
 
     @Override
     public InetSocketAddress lookupService(RpcRequest request, String clientAddress) {
-        if (stateMachine == null) {
-            log.error("ServiceRegistryStateMachine not initialized");
-            return null;
-        }
+        ensureInitialized();
 
         String rpcServiceName = request.getFullyExposeName();
         List<String> addresses = stateMachine.lookup(rpcServiceName);
@@ -97,11 +98,39 @@ public class ConsensusServiceRegistry implements ServiceRegistry {
 
     @Override
     public void clearRegistry() {
-        // 清理注册表中的本机服务
-        // 需要遍历所有注册的服务，提交 DEREGISTER 命令
-        log.info("Clearing registry via consensus");
-        // 具体实现需要知道本机注册了哪些服务
-        // 简化实现：由 ShutdownRegistryHook 在关闭时处理
+        ensureInitialized();
+        for (String registration : localRegistrations) {
+            int split = registration.lastIndexOf('@');
+            if (split <= 0) {
+                continue;
+            }
+            String rpcServiceName = registration.substring(0, split);
+            String address = registration.substring(split + 1);
+            byte[] command = ServiceRegistryStateMachine.buildDeregisterCommand(rpcServiceName, address);
+            try {
+                var result = consensusProtocol.submit(command)
+                        .orTimeout(5, TimeUnit.SECONDS)
+                        .join();
+                if (result.isSuccess()) {
+                    log.info("Service deregistered via consensus: {} -> {}", rpcServiceName, address);
+                } else {
+                    log.error("Failed to deregister service via consensus: {}", result.getErrorMessage());
+                }
+            } catch (CompletionException e) {
+                log.error("Error deregistering service via consensus: {}", e.getMessage());
+            }
+        }
+        localRegistrations.clear();
+    }
+
+    private void ensureInitialized() {
+        if (consensusProtocol != null && stateMachine != null && loadBalance != null) {
+            return;
+        }
+        consensusBootstrap.start();
+        this.consensusProtocol = consensusBootstrap.getConsensusProtocol();
+        this.stateMachine = consensusBootstrap.getServiceRegistryStateMachine();
+        this.loadBalance = consensusBootstrap.getLoadBalance();
     }
 
     private InetSocketAddress parseAddress(String address) {

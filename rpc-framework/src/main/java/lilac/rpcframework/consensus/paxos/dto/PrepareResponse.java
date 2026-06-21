@@ -5,6 +5,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.io.Serializable;
+
 /**
  * Paxos Phase 1 Prepare 响应
  * Acceptor 承诺不再接受编号更小的提案
@@ -13,7 +15,9 @@ import lombok.NoArgsConstructor;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class PrepareResponse {
+public class PrepareResponse implements Serializable {
+
+    private static final long serialVersionUID = 1L;
 
     /** 承诺的提案编号 */
     private long proposalNumber;

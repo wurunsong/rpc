@@ -1,6 +1,8 @@
 package lilac.rpcframework.consensus.raft;
 
 import lilac.rpcframework.consensus.*;
+import lilac.rpcframework.consensus.dto.SubmitCommandRequest;
+import lilac.rpcframework.consensus.dto.SubmitCommandResponse;
 import lilac.rpcframework.consensus.statemachine.ConsensusStateMachine;
 import lilac.rpcframework.consensus.store.ConsensusLogStore;
 import lilac.rpcframework.consensus.transport.ConsensusMessageHandler;
@@ -88,8 +90,16 @@ public class RaftConsensusProtocol implements ConsensusProtocol {
         }
 
         if (!raftNode.isLeader()) {
-            return CompletableFuture.completedFuture(
-                    ConsensusResult.fail("Not leader, current leader: " + raftNode.getLeaderId()));
+            String leaderId = raftNode.getLeaderId();
+            if (leaderId == null || leaderId.isEmpty()) {
+                return CompletableFuture.completedFuture(ConsensusResult.fail("No leader elected"));
+            }
+            return transport.send(leaderId,
+                            SubmitCommandRequest.builder().command(command).build(),
+                            SubmitCommandResponse.class)
+                    .thenApply(response -> response.isSuccess()
+                            ? ConsensusResult.success(response.getIndex(), response.getTerm())
+                            : ConsensusResult.fail(response.getErrorMessage()));
         }
 
         CompletableFuture<ConsensusResult> future = new CompletableFuture<>();
@@ -149,7 +159,7 @@ public class RaftConsensusProtocol implements ConsensusProtocol {
                             .nodeId(parts[0])
                             .host(parts[1])
                             .consensusPort(Integer.parseInt(parts[2]))
-                            .rpcPort(config.getRpcPort())
+                            .rpcPort(parts.length >= 4 ? Integer.parseInt(parts[3]) : config.getRpcPort())
                             .alive(true)
                             .build());
                 }
@@ -171,9 +181,28 @@ public class RaftConsensusProtocol implements ConsensusProtocol {
             return raftNode.handleRequestVote(request);
         } else if (message instanceof AppendEntriesRequest request) {
             return raftNode.handleAppendEntries(request);
+        } else if (message instanceof SubmitCommandRequest request) {
+            return handleSubmitCommand(request);
         }
         log.warn("Unknown consensus message type: {}", message.getClass().getName());
         return null;
+    }
+
+    private SubmitCommandResponse handleSubmitCommand(SubmitCommandRequest request) {
+        try {
+            ConsensusResult result = submit(request.getCommand()).join();
+            return SubmitCommandResponse.builder()
+                    .success(result.isSuccess())
+                    .index(result.getIndex())
+                    .term(result.getTerm())
+                    .errorMessage(result.getErrorMessage())
+                    .build();
+        } catch (Exception e) {
+            return SubmitCommandResponse.builder()
+                    .success(false)
+                    .errorMessage(e.getMessage())
+                    .build();
+        }
     }
 
     /**
